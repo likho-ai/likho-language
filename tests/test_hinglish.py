@@ -55,6 +55,12 @@ def test_word(word: str, expected: str) -> None:
         ("दवा दिन में दो बार खाने के बाद लीजिए", "dawa din mein do baar khane ke baad lijiye"),
         ("आपका नंबर और पता बता दीजिए", "aapka number aur pata bata dijiye"),
         ("ठीक है, धन्यवाद। फिर मिलेंगे", "theek hai, dhanyavaad. phir milenge"),
+        # lines of real order calls
+        ("गुड़ आफ्टर नून सर", "good afternoon sir"),
+        ("कितने पैसे दिए कूरियर वाले को", "kitne paise diye courier wale ko"),
+        ("हमारे सिस्टम में शो नहीं हो रहा है", "hamare system mein show nahi ho raha hai"),
+        ("इनवॉइस और दवाई का फोटो भेज दीजिए", "invoice aur dawai ka photo bhej dijiye"),
+        ("सीओडी अमाउंट 1520 रुपये", "COD amount 1520 rupaye"),
     ],
 )
 def test_sentence(devanagari: str, expected: str) -> None:
