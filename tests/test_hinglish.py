@@ -1,5 +1,7 @@
 """The Devanagari -> Hinglish rules and the built-in spelling table."""
 
+import unicodedata
+
 import pytest
 
 from likho_hinglish import WORDS, Transliterator, to_hinglish, word_to_hinglish
@@ -80,6 +82,30 @@ def test_digits_and_danda() -> None:
 def test_invisible_characters_are_removed() -> None:
     zero_width_space, replacement_char = "​", "�"
     assert to_hinglish(f"ठीक{zero_width_space} है{replacement_char}") == "theek hai"
+
+
+@pytest.mark.parametrize(
+    ("precomposed", "expected"),
+    [
+        ("बड़ा", "bara"),  # बड़ा with ड़ as one code point (U+095C)
+        ("पढ़ाई", "parhai"),  # पढ़ाई with ढ़ as U+095D
+        ("बड़ी", "bari"),  # बड़ी: the vowel sign after ड़ is kept
+        ("ज़रूर", "zaroor"),  # ज़रूर with ज़ as U+095B
+    ],
+)
+def test_precomposed_nukta_letters_read_like_base_plus_nukta(precomposed: str, expected: str) -> None:
+    decomposed = unicodedata.normalize("NFC", precomposed)
+    assert len(decomposed) == len(precomposed) + 1  # NFC splits U+0958-U+095F into base + nukta (U+093C)
+    assert "़" in decomposed
+    assert to_hinglish(precomposed) == to_hinglish(decomposed) == expected
+    assert word_to_hinglish(precomposed) == expected
+
+
+def test_own_spelling_matches_whichever_way_the_nukta_is_written() -> None:
+    own = Transliterator({"बड़ा": "Bada"})  # key precomposed
+    assert own.text("बड़ा") == "Bada"  # text with ड + nukta
+    own = Transliterator({"बड़ा": "Bada"})  # and the other way round
+    assert own.text("बड़ा") == "Bada"
 
 
 class TestTransliterator:

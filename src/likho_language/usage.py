@@ -14,6 +14,7 @@ import contextlib
 import json
 import logging
 import re
+import unicodedata
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
@@ -42,7 +43,7 @@ class Matcher:
     def __init__(self, entries: Iterable[tuple[str, str]]) -> None:
         self._patterns: list[tuple[str, re.Pattern[str]]] = []
         for entry_id, text in entries:
-            text = " ".join(text.split())
+            text = " ".join(unicodedata.normalize("NFC", text).split())
             if text:
                 self._patterns.append(
                     (entry_id, re.compile(rf"(?<!{_WORD}){re.escape(text)}(?!{_WORD})", re.IGNORECASE))
@@ -55,7 +56,7 @@ class Matcher:
         """The ids of the entries found in the line."""
         if not self._patterns or not line:
             return set()
-        line = " ".join(line.split())
+        line = " ".join(unicodedata.normalize("NFC", line).split())  # ड़ precomposed or as ड + nukta alike
         return {entry_id for entry_id, pattern in self._patterns if pattern.search(line)}
 
 

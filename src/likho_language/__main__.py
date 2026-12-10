@@ -6,7 +6,9 @@ import json
 import logging
 import signal
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 import grpc
 from grpc_health.v1 import health, health_pb2, health_pb2_grpc
@@ -49,6 +51,34 @@ def configure_logging(level: str) -> None:
     logging.basicConfig(level=level.upper(), handlers=[handler], force=True)
 
 
+async def count_lines(
+    publisher: NatsPublisher,
+    make_consumer: Callable[[Any], SegmentConsumer],
+    stop: asyncio.Event,
+    first_wait: float = 1.0,
+    max_wait: float = 30.0,
+) -> None:
+    """Start the segment consumer once the event bus is there, trying again with backoff, then run it until stop.
+
+    NATS may be down when the service boots; the counts then start whenever it comes up.
+    """
+    wait = first_wait
+    while not stop.is_set():
+        try:
+            if publisher.js is None:  # never connected; once connected, nats-py reconnects by itself
+                await publisher.connect()
+            consumer = make_consumer(publisher.js)
+            await consumer.start()
+        except Exception as error:
+            log.warning("cannot count lines yet (%s); trying again in %.0f s", error, wait)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), wait)
+            wait = min(wait * 2, max_wait)
+            continue
+        await consumer.run(stop)
+        return
+
+
 async def serve(settings: Settings, stop: asyncio.Event | None = None) -> None:
     """Run until `stop` is set (or the process is told to stop)."""
     stop = stop or asyncio.Event()
@@ -71,13 +101,17 @@ async def serve(settings: Settings, stop: asyncio.Event | None = None) -> None:
         log.info("connected to the event bus at %s", settings.nats_url)
     except Exception:
         # The service still answers; a change is then visible through the version in each response.
-        log.exception("event bus not reachable at %s; changes will not be announced", settings.nats_url)
+        log.exception("event bus not reachable at %s; changes are not announced until it is", settings.nats_url)
 
     counting: asyncio.Task[None] | None = None
-    if settings.consumers_enabled and publisher.connected:
-        consumer = SegmentConsumer(publisher.js, store, settings.segment_durable, settings.segment_start, metrics)
-        await consumer.start()
-        counting = asyncio.create_task(consumer.run(stop))
+    if settings.consumers_enabled:
+        counting = asyncio.create_task(
+            count_lines(
+                publisher,
+                lambda js: SegmentConsumer(js, store, settings.segment_durable, settings.segment_start, metrics),
+                stop,
+            )
+        )
 
     server = grpc.aio.server(
         options=[("grpc.max_receive_message_length", 8 * 1024 * 1024)],
