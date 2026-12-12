@@ -37,8 +37,8 @@ def read_spellings(path: Path) -> dict[str, str]:
 async def seed(
     workspace_id: str, glossary: list[str], spellings: dict[str, str], settings: Settings
 ) -> tuple[int, int]:
-    await asyncio.to_thread(upgrade, settings.database_url)
-    engine = make_engine(settings.database_url)
+    await asyncio.to_thread(upgrade, settings.database_url, settings.database_schema)
+    engine = make_engine(settings.database_url, settings.database_schema)
     store = VocabularyStore(make_sessions(engine))
     try:
         for name in glossary:

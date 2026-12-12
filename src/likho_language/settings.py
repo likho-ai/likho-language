@@ -29,6 +29,9 @@ class Settings(BaseSettings):
 
     # Defaults match the likho-infra local stack.
     database_url: str = "postgresql+asyncpg://likho_language:likho_language@localhost:5433/likho_language"
+    # The schema the tables live in, created when missing. Empty: the login's default (public).
+    # The tests use one of their own, so a service running on the same database never sees their data.
+    database_schema: str = ""
     nats_url: str = "nats://localhost:4222"
     # How long the start keeps trying to reach NATS before going on without it.
     nats_connect_timeout_seconds: float = 120.0

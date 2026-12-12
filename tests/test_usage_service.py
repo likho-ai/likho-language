@@ -52,7 +52,7 @@ async def _line(
     }
     if with_workspace:
         event["data"]["workspace_id"] = workspace_id
-    connection = await nats.connect(service.settings.nats_url)
+    connection = await nats.connect(service.settings.nats_url, connect_timeout=10)  # see conftest.py
     try:
         await connection.jetstream().publish(
             SEGMENT_SUBJECT, json.dumps(event, ensure_ascii=False).encode(), headers={"Nats-Msg-Id": event["id"]}

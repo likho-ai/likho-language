@@ -84,10 +84,10 @@ async def serve(settings: Settings, stop: asyncio.Event | None = None) -> None:
     stop = stop or asyncio.Event()
 
     if settings.migrate_on_start:
-        await asyncio.to_thread(upgrade, settings.database_url)
+        await asyncio.to_thread(upgrade, settings.database_url, settings.database_schema)
         log.info("database is up to date")
 
-    engine = make_engine(settings.database_url)
+    engine = make_engine(settings.database_url, settings.database_schema)
     store = VocabularyStore(
         make_sessions(engine),
         ttl_seconds=settings.vocabulary_ttl_seconds,
