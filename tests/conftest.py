@@ -14,6 +14,7 @@ import grpc
 import pytest
 import pytest_asyncio
 from likho.language.v1 import language_pb2_grpc
+from sqlalchemy import text
 
 from likho_language.__main__ import serve
 from likho_language.db import make_engine, make_sessions
@@ -52,6 +53,9 @@ async def service() -> AsyncIterator[Service]:
         vocabulary_ttl_seconds=0,  # every call sees the latest version, so tests need no sleeps
         segment_durable="test-" + new_id("lang")[-12:].lower(),  # this run's own consumer of the lines
         segment_start="new",
+        # This run's own tables: a likho-language running on the same stack also takes the lines the
+        # tests publish, and would count them a second time in tables it shared with them.
+        database_schema="test_" + new_id("run")[-12:].lower(),
         log_level="WARNING",
     )
     # postgresql+asyncpg://user:pass@host:port/db  and  nats://host:port
@@ -78,19 +82,23 @@ async def service() -> AsyncIterator[Service]:
         await task  # surfaces the start-up error
         raise
 
-    engine = make_engine(settings.database_url)
+    engine = make_engine(settings.database_url, settings.database_schema)
     yield Service(
         settings, language_pb2_grpc.LanguageServiceStub(channel), channel, VocabularyStore(make_sessions(engine))
     )
 
     await channel.close()
-    await engine.dispose()
     stop.set()
     await asyncio.wait_for(task, timeout=30)
+    async with engine.begin() as connection:
+        await connection.execute(text(f'DROP SCHEMA IF EXISTS "{settings.database_schema}" CASCADE'))
+    await engine.dispose()
     # The durable consumer would otherwise stay on the server, holding this run's lines.
     import nats
 
-    connection = await nats.connect(settings.nats_url)
+    # More than the default 2 s: on Windows "localhost" is tried as ::1 first, which takes 2 s to
+    # be refused (the stack listens on 127.0.0.1 only).
+    connection = await nats.connect(settings.nats_url, connect_timeout=10)
     try:
         await connection.jetstream().delete_consumer("LIKHO_LIVE", settings.segment_durable)
     except Exception:

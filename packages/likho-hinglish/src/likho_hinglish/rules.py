@@ -13,6 +13,7 @@ goes through three steps:
 """
 
 import re
+import unicodedata
 from collections.abc import Callable, Mapping
 
 from likho_hinglish.words import WORDS
@@ -241,7 +242,8 @@ class Transliterator:
     def __init__(self, spellings: Mapping[str, str] | None = None) -> None:
         table = dict(WORDS)
         if spellings:
-            table.update(spellings)
+            # Keys in the same form as the text they are looked up in (see text()).
+            table.update({unicodedata.normalize("NFC", key): value for key, value in spellings.items()})
         self._words = {key: value for key, value in table.items() if " " not in key}
         phrases = sorted((key for key in table if " " in key), key=len, reverse=True)
         self._phrases = [
@@ -251,6 +253,7 @@ class Transliterator:
 
     def word(self, word: str) -> str:
         """Transliterate one Devanagari word (no spaces)."""
+        word = unicodedata.normalize("NFC", word)
         spelling = self._words.get(word)
         if spelling is not None:
             return spelling
@@ -258,6 +261,9 @@ class Transliterator:
 
     def text(self, text: str) -> str:
         """Return text with every Devanagari word replaced by its Hinglish spelling."""
+        # NFC splits the precomposed nukta letters (U+0958-U+095F, e.g. ड़) into base + nukta,
+        # the form _split reads; precomposed, the letter was unknown and its vowel sign was lost.
+        text = unicodedata.normalize("NFC", text)
         text = INVISIBLE_RE.sub("", text)
         text = text.replace("॥", ".").replace("।", ".")
         for phrase, pattern, spelling in self._phrases:

@@ -88,6 +88,7 @@ ConfigMaps and Secrets.
 | `GRPC_PORT` | `5030` | gRPC, including the standard health service |
 | `HTTP_PORT` | `4030` | `GET /healthz` (alive), `GET /readyz` (the database answers) |
 | `DATABASE_URL` | local stack, database `likho_language` | PostgreSQL through asyncpg |
+| `DATABASE_SCHEMA` | empty (`public`) | The schema the tables live in, created when missing |
 | `NATS_URL` | `nats://localhost:4222` | Event bus |
 | `NATS_CONNECT_TIMEOUT_SECONDS` | `120` | How long the start keeps trying to reach NATS before going on without it |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | empty | Also push the metrics there (OTLP/HTTP); `GET /metrics` (calls by method and outcome with how long they took) is always on |
@@ -143,8 +144,9 @@ uv run pytest -m "not integration"             # 67 tests that need no stack
 
 The integration tests start the real service on free ports and call it over gRPC against
 the stack's PostgreSQL and NATS. Without the stack they are skipped; with
-`LIKHO_REQUIRE_STACK=1` (set in CI) they fail instead. Each test uses a workspace of its own
-and removes it afterwards.
+`LIKHO_REQUIRE_STACK=1` (set in CI) they fail instead. A run keeps its tables in a schema of
+its own (dropped at the end), so a likho-language running on the same stack never counts the
+lines the tests publish; each test also uses a workspace of its own and removes it afterwards.
 
 ## Not here yet
 

@@ -7,6 +7,7 @@ another instance of the service is picked up within that time.
 """
 
 import time
+import unicodedata
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -54,7 +55,8 @@ class _Cached:
 
 
 def _clean(value: str, what: str) -> str:
-    value = " ".join(value.split())
+    # NFC, as the transliterator reads text: a precomposed ड़ (U+095C) and ड + nukta are one term.
+    value = " ".join(unicodedata.normalize("NFC", value).split())
     if not value:
         raise InvalidError(f"{what} must not be empty")
     return value

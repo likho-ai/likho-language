@@ -287,7 +287,7 @@ async def test_default_language_policy(
 
 
 async def test_a_change_is_announced_on_the_event_bus(service: Service, workspace: str) -> None:
-    connection = await nats.connect(service.settings.nats_url)
+    connection = await nats.connect(service.settings.nats_url, connect_timeout=10)  # see conftest.py
     try:
         subscription = await connection.jetstream().subscribe(
             "likho.vocabulary.updated", deliver_policy=nats.js.api.DeliverPolicy.NEW
